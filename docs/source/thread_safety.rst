@@ -79,6 +79,19 @@ object:
   apply to all threads.
 - :func:`torch.compile` from several threads, which PyTorch does not support.
 
+Random sampling
+---------------
+
+Give each worker its own generator on the sampling device. In eager mode,
+:class:`~tensordict.nn.ProbabilisticTensorDictModule` can draw directly
+from that generator for PyTorch's ``Normal`` and ``Categorical``.
+
+For samplers without generator support, tensordict temporarily replaces
+PyTorch's global random state. It serializes these replacements, but other
+threads that use the global generator can still draw from the wrong stream.
+Keep unrelated global draws out of these calls. Compiled probabilistic
+modules ignore the explicit generator.
+
 Known issues
 ------------
 
@@ -92,9 +105,6 @@ both calls return
   started. A call that overlaps another thread's
   :class:`~tensordict.nn.set_skip_existing` block can leave the mode on, so
   that later module calls return the stored outputs instead of running.
-- While a probabilistic module samples with ``generator=``, other threads
-  that draw random numbers draw from that generator instead of the global
-  one.
 - :meth:`~tensordict.TensorDict.from_zarr` and
   :meth:`~tensordict.TensorDict.to_zarr` turn off all warnings in all
   threads for part of the call, except on free-threaded Python, where
